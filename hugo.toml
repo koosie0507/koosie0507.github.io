@@ -1,3 +1,10 @@
-baseURL = 'https://example.org/'
-locale = 'en-us'
-title = 'My New Hugo Project'
+baseURL = 'https://koosie0507.github.io/'
+locale = 'en-gb'
+title = 'Andrei Olar'
+relativeURLs = true
+
+[params]
+  description = 'Andrei Olar — Principal Software Architect, Senior Backend & Search Engineer, PhD Researcher in Entity Resolution.'
+  author = 'Andrei Olar'
+  linkedin = 'https://linkedin.com/in/the-arch-olar-in-the-land'
+  github = 'https://github.com/koosie0507'
