@@ -1,0 +1,104 @@
+name: Publish Draft Content
+
+on:
+  workflow_dispatch:
+    inputs:
+      slug:
+        description: "Content slug to publish (e.g. my-first-post)"
+        required: true
+        type: string
+      section:
+        description: "Content section directory"
+        required: false
+        type: string
+        default: "posts"
+      create_tag:
+        description: "Create and push a publish-<slug> tag to deploy immediately"
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "publish-content"
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      should_deploy: ${{ steps.tag.outputs.should_deploy }}
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+          cache-dependency-path: go.sum
+
+      - name: Mark draft as published and verify build
+        env:
+          HUGO_CACHEDIR: ${{ runner.temp }}/hugo_cache
+          HUGO_ENVIRONMENT: production
+          INPUT_SLUG: ${{ inputs.slug }}
+          INPUT_SECTION: ${{ inputs.section }}
+        run: make publish-post SLUG="$INPUT_SLUG" SECTION="$INPUT_SECTION"
+
+      - name: Commit and push published content
+        env:
+          GIT_AUTHOR_NAME: "github-actions[bot]"
+          GIT_AUTHOR_EMAIL: "41898282+github-actions[bot]@users.noreply.github.com"
+          GIT_COMMITTER_NAME: "github-actions[bot]"
+          GIT_COMMITTER_EMAIL: "41898282+github-actions[bot]@users.noreply.github.com"
+          INPUT_SLUG: ${{ inputs.slug }}
+        run: |
+          if [ -n "$(git status --porcelain content/)" ]; then
+            git add content/
+            git commit -m "Publish content: ${INPUT_SLUG}"
+            git push origin HEAD:main
+          else
+            echo "No content changes to commit."
+          fi
+
+      - name: Create and push publish tag
+        id: tag
+        env:
+          GIT_AUTHOR_NAME: "github-actions[bot]"
+          GIT_AUTHOR_EMAIL: "41898282+github-actions[bot]@users.noreply.github.com"
+          GIT_COMMITTER_NAME: "github-actions[bot]"
+          GIT_COMMITTER_EMAIL: "41898282+github-actions[bot]@users.noreply.github.com"
+          INPUT_SLUG: ${{ inputs.slug }}
+          CREATE_TAG: ${{ inputs.create_tag }}
+        run: |
+          if [ "$CREATE_TAG" != "true" ]; then
+            echo "should_deploy=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          tag="publish-${INPUT_SLUG}"
+          if git rev-parse -q --verify "refs/tags/${tag}" >/dev/null 2>&1; then
+            tag="${tag}-$(date -u '+%Y%m%d%H%M%S')"
+          fi
+          git tag -a "$tag" -m "Publish content: ${INPUT_SLUG}"
+          git push origin "refs/tags/${tag}"
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          echo "should_deploy=true" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: publish
+    if: needs.publish.outputs.should_deploy == 'true'
+    uses: ./.github/workflows/hugo.yml
+    with:
+      ref: ${{ needs.publish.outputs.tag }}
+      deploy: true
+    secrets: inherit
