@@ -1,0 +1,79 @@
+name: Weekly Dependency & Security Report
+
+on:
+  schedule:
+    # Mondays at 06:30 UTC (08:30 EET / 09:30 EEST)
+    - cron: "30 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: read
+  pull-requests: read
+  issues: write
+
+concurrency:
+  group: "weekly-security-report"
+  cancel-in-progress: true
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      REPORT_TITLE: "Weekly Dependency & Security Report"
+    steps:
+      - name: Gather Dependabot status and publish single report
+        run: |
+          set -euo pipefail
+
+          alerts_json="$(gh api --paginate "repos/${REPO}/dependabot/alerts?state=open" | jq -s 'add // []')"
+          prs_json="$(gh pr list --repo "${REPO}" --author "app/dependabot" --state open --json number,title,url,createdAt)"
+
+          alert_count="$(jq 'length' <<<"${alerts_json}")"
+          pr_count="$(jq 'length' <<<"${prs_json}")"
+          generated_at="$(date -u '+%Y-%m-%d %H:%M UTC')"
+
+          report_file="$(mktemp)"
+          {
+            echo "## ${REPORT_TITLE}"
+            echo ""
+            echo "_Generated: ${generated_at}_"
+            echo ""
+            echo "- **Open Dependabot security alerts:** ${alert_count}"
+            echo "- **Open Dependabot pull requests:** ${pr_count}"
+            echo ""
+
+            if [ "${alert_count}" -gt 0 ]; then
+              echo "### Security Alerts"
+              echo ""
+              jq -r '.[] | "- **[\(.security_advisory.severity | ascii_upcase)]** \(.dependency.package.name) (\(.dependency.manifest_path)): \(.security_advisory.summary) — \(.html_url)"' <<<"${alerts_json}"
+              echo ""
+            fi
+
+            if [ "${pr_count}" -gt 0 ]; then
+              echo "### Bundled Pull Requests"
+              echo ""
+              jq -r '.[] | "- #\(.number) \(.title) — \(.url)"' <<<"${prs_json}"
+              echo ""
+            fi
+
+            if [ "${alert_count}" -eq 0 ] && [ "${pr_count}" -eq 0 ]; then
+              echo "No open Dependabot alerts or pull requests."
+            fi
+          } > "${report_file}"
+
+          cat "${report_file}" >> "${GITHUB_STEP_SUMMARY}"
+
+          existing_issue="$(gh issue list --repo "${REPO}" --state open --search "in:title \"${REPORT_TITLE}\"" --json number,title | jq -r --arg title "${REPORT_TITLE}" 'map(select(.title == $title)) | .[0].number // empty')"
+
+          if [ "${alert_count}" -gt 0 ] || [ "${pr_count}" -gt 0 ]; then
+            if [ -n "${existing_issue}" ]; then
+              gh issue edit "${existing_issue}" --repo "${REPO}" --body-file "${report_file}"
+            else
+              gh issue create --repo "${REPO}" --title "${REPORT_TITLE}" --body-file "${report_file}"
+            fi
+          elif [ -n "${existing_issue}" ]; then
+            gh issue close "${existing_issue}" --repo "${REPO}" --comment "All Dependabot alerts and pull requests are resolved as of ${generated_at}."
+          fi

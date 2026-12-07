@@ -1,10 +1,25 @@
 baseURL = 'https://koosie0507.github.io/'
-locale = 'en-gb'
 title = 'Andrei Olar'
 relativeURLs = true
+defaultContentLanguage = 'en'
+defaultContentLanguageInSubdir = false
+
+[languages]
+  [languages.en]
+    label = 'EN'
+    locale = 'en-gb'
+    weight = 1
+    [languages.en.params]
+      description = 'Andrei Olar — Principal Software Architect, Senior Backend & Search Engineer, PhD Researcher in Entity Resolution.'
+
+  [languages.ro]
+    label = 'RO'
+    locale = 'ro-ro'
+    weight = 2
+    [languages.ro.params]
+      description = 'Andrei Olar — Arhitect Software Principal, Inginer Senior Backend & Search, Cercetător Doctorand în Entity Resolution.'
 
 [params]
-  description = 'Andrei Olar — Principal Software Architect, Senior Backend & Search Engineer, PhD Researcher in Entity Resolution.'
   author = 'Andrei Olar'
   linkedin = 'https://linkedin.com/in/the-arch-olar-in-the-land'
   github = 'https://github.com/koosie0507'

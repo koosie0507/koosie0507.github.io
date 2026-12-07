@@ -3,7 +3,7 @@
   {{- $version = strings.TrimSpace (readFile "VERSION") -}}
 {{- end -}}
 <!DOCTYPE html>
-<html lang="{{ .Site.Language.Locale | default "en-gb" }}">
+<html lang="{{ .Site.Language.Locale | default .Site.Language.Lang }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -12,6 +12,9 @@
   <meta name="author" content="{{ .Site.Params.author }}">
   {{- with $version }}
   <meta name="version" content="{{ . }}">
+  {{- end }}
+  {{- range .AllTranslations }}
+  <link rel="alternate" hreflang="{{ .Language.Locale | default .Language.Lang }}" href="{{ .Permalink }}">
   {{- end }}
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -24,8 +27,22 @@
 <body>
   <div class="site">
     <header class="site-header">
-      <p class="site-title"><a href="{{ "" | relURL }}">{{ .Site.Title }}</a></p>
-      <p class="site-subtitle">Principal Software Architect · Backend &amp; Search Systems · PhD Researcher</p>
+      <div class="header-top">
+        <p class="site-title"><a href="{{ "" | relLangURL }}">{{ .Site.Title }}</a></p>
+        {{- if gt (len .AllTranslations) 1 }}
+        <nav class="lang-switch" aria-label="{{ i18n "lang_switcher_label" }}">
+          {{- range $i, $t := .AllTranslations -}}
+            {{- if $i }}<span class="lang-sep" aria-hidden="true">/</span>{{ end -}}
+            {{- if eq $t.Language.Lang $.Language.Lang -}}
+              <span class="lang-current" aria-current="page">{{ $t.Language.Label }}</span>
+            {{- else -}}
+              <a href="{{ $t.RelPermalink }}" hreflang="{{ $t.Language.Locale | default $t.Language.Lang }}">{{ $t.Language.Label }}</a>
+            {{- end -}}
+          {{- end -}}
+        </nav>
+        {{- end }}
+      </div>
+      <p class="site-subtitle">{{ i18n "subtitle" }}</p>
     </header>
 
     <main>
@@ -33,7 +50,7 @@
     </main>
 
     <footer class="site-footer">
-      <span>{{ .Site.Title }} · Cluj-Napoca, Romania</span>
+      <span>{{ .Site.Title }} · {{ i18n "location" }}</span>
       {{- with $version }}
       <span class="site-version">v{{ . }}</span>
       {{- end }}

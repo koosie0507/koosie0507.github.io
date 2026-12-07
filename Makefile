@@ -24,6 +24,7 @@ build: ## Build production site into $(PUBLIC_DIR)
 check: clean ## Clean, strictly build (--panicOnWarning), and verify output
 	$(HUGO) $(HUGO_FLAGS) --panicOnWarning --destination $(PUBLIC_DIR)
 	@test -f $(PUBLIC_DIR)/index.html
+	@test -f $(PUBLIC_DIR)/ro/index.html
 	@if grep -Rqi "andrei\.olar@" $(PUBLIC_DIR)/; then \
 		echo "ERROR: plaintext email found in $(PUBLIC_DIR)/" >&2; \
 		exit 1; \
